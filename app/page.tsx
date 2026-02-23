@@ -61,11 +61,11 @@ export default function LoginPage() {
     if (!email || !password || !fullName) return;
     setLoading(true);
     setError('');
-    const result = await signUpWithEmail(email, password, fullName, 'TEACHER');
+    const result = await signUpWithEmail(email, password, fullName);
     if (result.error) {
       setError(result.error);
     } else {
-      router.push('/teacher/dashboard');
+      router.push('/student/dashboard');
     }
     setLoading(false);
   };

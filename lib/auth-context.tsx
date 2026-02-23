@@ -20,7 +20,7 @@ interface AuthContextType {
     loading: boolean;
     configured: boolean;
     signInWithEmail: (email: string, password: string) => Promise<{ error?: string }>;
-    signUpWithEmail: (email: string, password: string, fullName: string, role: UserRole) => Promise<{ error?: string }>;
+    signUpWithEmail: (email: string, password: string, fullName: string) => Promise<{ error?: string }>;
     signInAsStudent: (name: string) => Promise<{ error?: string }>;
     signOut: () => Promise<void>;
 }
@@ -109,15 +109,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return {};
     };
 
-    const signUpWithEmail = async (email: string, password: string, fullName: string, role: UserRole) => {
+    const signUpWithEmail = async (email: string, password: string, fullName: string) => {
         if (!supabaseConfigured) return { error: 'Supabase ist nicht konfiguriert. Bitte .env.local Datei prüfen.' };
+        const trimmedName = fullName.trim();
+        if (trimmedName.length < 2) return { error: 'Name muss mindestens 2 Zeichen lang sein.' };
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) return { error: error.message };
         if (data.user) {
+            // Always create as STUDENT — teachers/parents are created via Supabase dashboard
             const { error: profileError } = await supabase.from('profiles').insert({
                 id: data.user.id,
-                full_name: fullName,
-                role,
+                full_name: trimmedName,
+                role: 'STUDENT',
             });
             if (profileError) return { error: profileError.message };
         }
@@ -126,11 +129,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const signInAsStudent = async (name: string) => {
         if (!supabaseConfigured) return { error: 'Supabase ist nicht konfiguriert. Bitte .env.local Datei prüfen.' };
+        const trimmedName = name.trim();
+        if (trimmedName.length < 2 || trimmedName.length > 100) {
+            return { error: 'Name muss zwischen 2 und 100 Zeichen lang sein.' };
+        }
         const { data: profiles, error } = await supabase
             .from('profiles')
             .select('*')
             .eq('role', 'STUDENT')
-            .ilike('full_name', name.trim());
+            .ilike('full_name', trimmedName);
 
         if (error) return { error: error.message };
         if (!profiles || profiles.length === 0) {
